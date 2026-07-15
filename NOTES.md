@@ -1,0 +1,7 @@
+**Final Graded Delay:** 96ms
+
+**Design Architecture:**
+Our architecture implements a custom UDP wire protocol utilizing a deterministic "Modulo 15" Forward Error Correction (FEC) strategy to manage the strict bandwidth budget. To achieve zero-latency recovery for dropped packets, 14 out of every 15 packets piggyback the previous frame's payload ($i-1$) alongside the current frame. The 15th packet contains only the current frame, bounding our total bandwidth overhead to a highly efficient 1.96x average. On the receiver side, incoming frames are ingested into a `std::map` acting as a self-sorting jitter buffer. This data structure inherently resolves out-of-order delivery and securely handles duplicate packets without requiring complex secondary logic. Playout is decoupled into a high-priority background thread that utilizes a `std::condition_variable` and monotonic clock calculations. This synchronization ensures recovered frames are fired to the harness exactly before their strict temporal deadlines without busy-waiting. 
+
+**What Breaks It:**
+The system will break under severe burst losses; because the FEC relies on a depth-1 historical payload, dropping two consecutive packets over the wire permanently destroys the redundancy. Additionally, the system fails under extreme network jitter exceeding our optimized 96ms buffer allowance, as frames physically cannot be played if they are delayed by the hostile relay past their monotonic deadline.
